@@ -1,33 +1,27 @@
 # Order-to-FCO Pipeline
 
-**In one line:** a no-code sales pipeline that turns a website order into a ready-to-sign offer (FCO, Full Corporate Offer) within minutes, then follows it up on its own.
+I built this to stop handling every order request by hand. A customer fills in the order form on the website, and a few minutes later they have a ready-to-sign offer (FCO, Full Corporate Offer) in their inbox. After that the system follows up on its own.
 
-> This repository explains the project. The full implementation (Make scenarios, Apps Script, templates and sample data) is kept in a private repository and is available on request.
+This repo only explains the project. The Make scenarios, the Apps Script, the templates and the sample data are in a private repo, and I can share them on request.
 
-## The problem
+## Why I built it
 
-A small sales team in a wholesale trading business received order requests through its website. For every request someone had to:
+We are a small sales team in a wholesale trading business. Every order request from the website meant the same routine: check if the customer is already in our sheet, add them if not, open a deal, write the offer with a reference number, price, quantity, packaging, payment terms and an expiry time, email it, and then remember to chase them before it expired.
 
-1. Check whether the customer already existed, and add them if not.
-2. Create a deal in the tracker.
-3. Prepare an offer document with a reference number, price, quantity, packaging, payment terms and a validity window.
-4. Email it and remember to chase the customer before it expired.
-5. Spot customers who sent the same request twice.
-6. Tell the customer when an offer was cancelled.
-
-With requests arriving at any hour, offers went out late and follow-ups were easy to forget.
+Some customers sent the same request twice. Sometimes an offer got cancelled and someone had to remember to tell the customer. Requests came in at all hours, so offers went out late and follow-ups slipped.
 
 ## How it works
 
-Five automations in Make share one Google Sheet that also serves as the sales tracker:
+There are five scenarios in Make, all reading and writing the same Google Sheet. The sheet is also our sales tracker.
 
-| # | Automation | Runs | What it does |
-|---|------------|------|--------------|
-| 1 | Order to offer | Instantly, when the form is sent | Finds or creates the client, creates the deal, generates the PDF offer, emails it and logs the send time |
-| 2 | Reminder | Hourly | Emails a reminder when 72 hours have passed and the offer is still unsigned |
-| 3 | Duplicate check | A few times a day | An AI step compares a new offer with recent offers to the same client and product, then cancels or flags it |
-| 4 | Stage update | A few times a day | Moves deals that received an offer to the next stage |
-| 5 | Cancellation email | Hourly | Tells the customer once when a deal is cancelled, replying in the original email thread |
+The first one runs the moment the form is sent. It checks whether we already got that exact request, finds or adds the client, opens the deal, builds the PDF offer through a small Apps Script, waits until the file is actually ready, and emails it. It saves the offer number, the send time and the email thread in the deal row.
+
+The other four run on a schedule:
+
+- Reminder (hourly): if 72 hours have passed and the offer is still not signed, the customer gets one reminder.
+- Duplicate check (a few times a day): an AI step compares a new offer with recent offers to the same client for the same product. If it's identical, the older deal is cancelled. If something is different, it gets flagged for us to look at.
+- Stage update (a few times a day): deals that received an offer move to the next stage.
+- Cancellation email (hourly): when a deal is cancelled, the customer is told once, as a reply in the same email thread as the offer.
 
 ```mermaid
 flowchart TD
@@ -50,22 +44,24 @@ flowchart TD
     M --> P{{5. Cancellation email<br/>same thread, once}}
 ```
 
-## Tools
+Tools: Make, Google Sheets, Google Docs, Google Apps Script, Gmail, the AI module in Make and a Make Data Store.
 
-Make, Google Sheets, Google Docs, Google Apps Script, Gmail, an AI step inside Make, and a Make Data Store.
+## What went wrong and how I fixed it
 
-## Lessons learned
+The PDF wasn't always ready when the email went out. The document service sometimes needs a few extra seconds, so an early version could send an email before the file existed. Now the scenario waits, checks, waits once more, and only sends if the file is really there.
 
-1. **The PDF is not always ready.** The scenario waits, checks, waits again, and emails only when the file really exists.
-2. **Never tell a customer twice.** A Data Store remembers which cancellations were already emailed.
-3. **Keep the conversation in one thread.** The cancellation email replies in the thread of the original offer.
-4. **Double submissions.** Some forms fire twice, so the first step checks whether the same request already exists.
-5. **Customers type "N/A".** Free-text answers like "N/A" or "not available" are cleaned up before they reach the document.
-6. **Use AI for judgement only.** Everything that can be a rule is a rule; AI only answers "is this the same order?", in a strict one-line format.
-7. **Test with fake data.** Every change was tested with clearly fake orders, and the test rows were removed afterwards.
+Cancelled deals kept showing up in every hourly run, so the same customer could have been told twice. I added a Data Store that remembers which deals were already emailed. The scenario checks it before sending and adds the deal after.
 
-## Results
+I wanted the whole conversation with a customer in one place. So I save the Gmail thread ID with the deal, and the cancellation goes out as a reply in that thread. If there's no thread ID, it sends a new email.
 
-- Offers reach customers within minutes, day or night.
-- Every request is in the tracker with its offer number, send time and stage.
-- Reminders, duplicates and cancellations no longer depend on someone remembering.
+Some forms fire twice. The very first step looks for a deal with the same submission time and product and stops if it finds one.
+
+Customers write "N/A", "n/a" or "not available" in free-text fields. Those get cleaned up before they reach the document, so the offer doesn't look messy.
+
+I only use AI where a rule can't do the job. Deciding whether two orders are "the same" is fuzzy, so that part goes to the AI step, but it has to answer in one strict line (OK, CANCEL|id or REVIEW|id|reason) that the router can read. Everything else is plain rules.
+
+I tested every change with obviously fake orders, checked the PDF and the emails, and deleted the test rows after.
+
+## Result
+
+Offers now go out within minutes, even at night. Every request sits in the tracker with its offer number, send time and stage, and nobody has to remember the reminders, duplicates or cancellations.
