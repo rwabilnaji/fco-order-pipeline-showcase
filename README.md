@@ -19,7 +19,7 @@ The first one runs the moment the form is sent. It checks whether we already got
 The other four run on a schedule:
 
 - Reminder (hourly): if 72 hours have passed and the offer is still not signed, the customer gets one reminder.
-- Duplicate check (a few times a day): an AI step compares a new offer with recent offers to the same client for the same product. If it's identical, the older deal is cancelled. If something is different, it gets flagged for us to look at.
+- Duplicate check (every 4 hours, 8 AM to 8 PM): an AI step compares a new offer with recent offers to the same client for the same product. If it's identical, the older deal is cancelled. If something is different, it gets flagged for us to look at.
 - Stage update (a few times a day): deals that received an offer move to the next stage.
 - Cancellation email (hourly): when a deal is cancelled, the customer is told once, as a reply in the same email thread as the offer.
 
